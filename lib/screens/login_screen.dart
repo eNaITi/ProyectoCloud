@@ -3,6 +3,7 @@ import '../theme/app_theme.dart';
 import '../widgets/gradient_widgets.dart';
 import '../services/api_service.dart';
 import 'home_screen.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -14,7 +15,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen>
     with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
-  final _usernameController = TextEditingController(); // era _emailController
+  final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
@@ -240,8 +241,8 @@ class _LoginScreenState extends State<LoginScreen>
                                     color: Colors.grey[400],
                                     size: 20,
                                   ),
-                                  onPressed: () => setState(
-                                      () => _obscurePassword = !_obscurePassword),
+                                  onPressed: () => setState(() =>
+                                      _obscurePassword = !_obscurePassword),
                                 ),
                               ),
                               validator: (v) => v == null || v.isEmpty
@@ -287,7 +288,14 @@ class _LoginScreenState extends State<LoginScreen>
                                   ),
                                 ),
                                 GestureDetector(
-                                  onTap: () {},
+                                  onTap: () async {
+                                    final url = Uri.parse(
+                                        'http://18.222.61.178:8000/registro/');
+                                    if (await canLaunchUrl(url)) {
+                                      await launchUrl(url,
+                                          mode: LaunchMode.externalApplication);
+                                    }
+                                  },
                                   child: const Text(
                                     'Regístrate',
                                     style: TextStyle(

@@ -82,31 +82,34 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadPerfil() async {
-    try {
-      final perfil = await ApiService.obtenerMiPerfil();
-      final nombre = perfil['nombre'] ?? perfil['first_name'] ?? 'Usuario';
-      final apellido = perfil['apellido'] ?? perfil['last_name'] ?? '';
-      final nombreCompleto = '$nombre $apellido'.trim();
-      // Iniciales: primera letra del nombre y apellido
-      final iniciales = [nombre, apellido]
-          .where((s) => s.isNotEmpty)
-          .map((s) => s[0].toUpperCase())
-          .join();
-      setState(() {
-        _nombreUsuario = nombreCompleto;
-        _emailUsuario = perfil['email'] ?? '';
-        _telefonoUsuario = perfil['telefono'] ?? perfil['phone'] ?? '';
-        _inicialesUsuario = iniciales.isNotEmpty ? iniciales : 'U';
-        _isLoadingPerfil = false;
-      });
-    } catch (e) {
-      setState(() {
-        _nombreUsuario = 'Usuario';
-        _inicialesUsuario = 'U';
-        _isLoadingPerfil = false;
-      });
-    }
+  try {
+    final perfil = await ApiService.obtenerMiPerfil();
+
+    
+    final nombreCompleto = perfil['nombre_completo'] ?? 'Usuario';
+    final email = perfil['usuario']['email'] ?? '';
+    final telefono = perfil['telefono'] ?? '';
+    final partes = (nombreCompleto as String).trim().split(' ')
+        .where((s) => s.isNotEmpty).toList();
+    final iniciales = partes.take(2)
+        .map((s) => s[0].toUpperCase())
+        .join();
+
+    setState(() {
+      _nombreUsuario = nombreCompleto;
+      _emailUsuario = email;
+      _telefonoUsuario = telefono;
+      _inicialesUsuario = iniciales.isNotEmpty ? iniciales : 'U';
+      _isLoadingPerfil = false;
+    });
+  } catch (e) {
+    setState(() {
+      _nombreUsuario = 'Usuario';
+      _inicialesUsuario = 'U';
+      _isLoadingPerfil = false;
+    });
   }
+}
 
   Future<void> _logout() async {
     await ApiService.logout();
@@ -462,7 +465,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 sliver: SliverGrid(
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
-                    childAspectRatio: 0.62,
+                    childAspectRatio: 0.58,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
                   ),

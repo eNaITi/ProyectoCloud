@@ -4,9 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 
 class ApiService {
+
   // LOGIN → POST /api/token/
-  static Future<Map<String, dynamic>> login(
-      String username, String password) async {
+  static Future<Map<String, dynamic>> login(String username, String password) async {
     final response = await http.post(
       Uri.parse('${ApiConfig.baseUrl}/api/token/'),
       headers: {'Content-Type': 'application/json'},
@@ -15,31 +15,21 @@ class ApiService {
 
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body);
-
-      // 1. Extraer el token de la respuesta de Django
       final String accessToken = data['access'];
-
-      // 2. Guardarlo en la memoria del celular
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('jwt_token', accessToken);
-
       return data;
     } else {
       throw Exception('Credenciales incorrectas');
     }
   }
 
-  // OBTENER PERFIL DEL PACIENTE LOGUEADO → GET /api/pacientes/mi_perfil/
+  // PERFIL → GET /api/pacientes/mi_perfil/
   static Future<Map<String, dynamic>> obtenerMiPerfil() async {
-    // 1. Recuperar el token guardado
     final prefs = await SharedPreferences.getInstance();
     final String? token = prefs.getString('jwt_token');
+    if (token == null) throw Exception('No hay sesión iniciada');
 
-    if (token == null) {
-      throw Exception('No hay sesión iniciada');
-    }
-
-    // 2. Adjuntarlo en los headers como "Bearer [token]"
     final response = await http.get(
       Uri.parse('${ApiConfig.baseUrl}/api/pacientes/mi_perfil/'),
       headers: {
@@ -55,7 +45,7 @@ class ApiService {
     }
   }
 
-  // OBTENER LISTA DE DOCTORES → GET /api/doctors/
+  // DOCTORES → GET /api/doctores/
   static Future<List<dynamic>> getDoctors() async {
     final prefs = await SharedPreferences.getInstance();
     final String? token = prefs.getString('jwt_token');
@@ -73,6 +63,83 @@ class ApiService {
       return data['results'] ?? data;
     } else {
       throw Exception('Error al obtener doctores');
+    }
+  }
+
+  // LISTAR RESERVAS → GET /api/reservas/
+  static Future<List<dynamic>> getReservas() async {
+    final prefs = await SharedPreferences.getInstance();
+    final String? token = prefs.getString('jwt_token');
+    if (token == null) throw Exception('No hay sesión iniciada');
+
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/api/reservas/'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      return data['results'] ?? data;
+    } else {
+      throw Exception('Error al obtener reservas');
+    }
+  }
+
+  // CREAR RESERVA → POST /api/reservas/
+  static Future<Map<String, dynamic>> crearReserva({
+    required int doctorId,
+    required String fechaHora,   // formato: "2024-12-25T10:30:00"
+    required String razonConsulta,
+    String notas = '',
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final String? token = prefs.getString('jwt_token');
+    if (token == null) throw Exception('No hay sesión iniciada');
+
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/api/reservas/'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({
+        'doctor': doctorId,
+        'fecha_hora': fechaHora,
+        'razon_consulta': razonConsulta,
+        'notas': notas,
+        // 'paciente' lo asigna Django automáticamente desde el token
+        // 'estado' lo asigna Django con valor por defecto
+      }),
+    );
+
+    if (response.statusCode == 201) {
+      return jsonDecode(response.body);
+    } else {
+      final error = jsonDecode(response.body);
+      throw Exception(error.toString());
+    }
+  }
+
+  // CANCELAR RESERVA → PATCH /api/reservas/{id}/
+  static Future<void> cancelarReserva(int reservaId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final String? token = prefs.getString('jwt_token');
+    if (token == null) throw Exception('No hay sesión iniciada');
+
+    final response = await http.patch(
+      Uri.parse('${ApiConfig.baseUrl}/api/reservas/$reservaId/'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({'estado': 'cancelada'}),
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception('Error al cancelar la reserva');
     }
   }
 
