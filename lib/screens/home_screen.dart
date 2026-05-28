@@ -31,6 +31,9 @@ class _HomeScreenState extends State<HomeScreen> {
   String _inicialesUsuario = '';
   bool _isLoadingPerfil = true;
 
+  List<dynamic> _reservas = [];
+  bool _isLoadingReservas = true;
+
   List<Doctor> get _filteredDoctors {
     return _doctors.where((d) {
       final matchesSpecialty =
@@ -47,6 +50,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadDoctors();
     _loadPerfil();
+    _loadReservas();
   }
 
   Future<void> _loadDoctors() async {
@@ -82,34 +86,46 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadPerfil() async {
-  try {
-    final perfil = await ApiService.obtenerMiPerfil();
+    try {
+      final perfil = await ApiService.obtenerMiPerfil();
 
-    
-    final nombreCompleto = perfil['nombre_completo'] ?? 'Usuario';
-    final email = perfil['usuario']['email'] ?? '';
-    final telefono = perfil['telefono'] ?? '';
-    final partes = (nombreCompleto as String).trim().split(' ')
-        .where((s) => s.isNotEmpty).toList();
-    final iniciales = partes.take(2)
-        .map((s) => s[0].toUpperCase())
-        .join();
+      final nombreCompleto = perfil['nombre_completo'] ?? 'Usuario';
+      final email = perfil['usuario']['email'] ?? '';
+      final telefono = perfil['telefono'] ?? '';
+      final partes = (nombreCompleto as String)
+          .trim()
+          .split(' ')
+          .where((s) => s.isNotEmpty)
+          .toList();
+      final iniciales = partes.take(2).map((s) => s[0].toUpperCase()).join();
 
-    setState(() {
-      _nombreUsuario = nombreCompleto;
-      _emailUsuario = email;
-      _telefonoUsuario = telefono;
-      _inicialesUsuario = iniciales.isNotEmpty ? iniciales : 'U';
-      _isLoadingPerfil = false;
-    });
-  } catch (e) {
-    setState(() {
-      _nombreUsuario = 'Usuario';
-      _inicialesUsuario = 'U';
-      _isLoadingPerfil = false;
-    });
+      setState(() {
+        _nombreUsuario = nombreCompleto;
+        _emailUsuario = email;
+        _telefonoUsuario = telefono;
+        _inicialesUsuario = iniciales.isNotEmpty ? iniciales : 'U';
+        _isLoadingPerfil = false;
+      });
+    } catch (e) {
+      setState(() {
+        _nombreUsuario = 'Usuario';
+        _inicialesUsuario = 'U';
+        _isLoadingPerfil = false;
+      });
+    }
   }
-}
+
+  Future<void> _loadReservas() async {
+    try {
+      final data = await ApiService.getReservas();
+      setState(() {
+        _reservas = data;
+        _isLoadingReservas = false;
+      });
+    } catch (e) {
+      setState(() => _isLoadingReservas = false);
+    }
+  }
 
   Future<void> _logout() async {
     await ApiService.logout();
@@ -545,67 +561,202 @@ class _HomeScreenState extends State<HomeScreen> {
             background: GradientHeader(child: SizedBox()),
           ),
         ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(32),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                          color: Colors.black.withOpacity(0.05), blurRadius: 12)
-                    ],
+        if (_isLoadingReservas)
+          const SliverFillRemaining(
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_reservas.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  const SizedBox(height: 20),
+                  Container(
+                    padding: const EdgeInsets.all(32),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                            color: Colors.black.withOpacity(0.05),
+                            blurRadius: 12)
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 70,
+                          height: 70,
+                          decoration: BoxDecoration(
+                            color: AppColors.medicalLightBlue,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.calendar_today_outlined,
+                              size: 32, color: AppColors.medicalBlue),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text('Sin citas agendadas',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.medicalDark,
+                            )),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Reserva una cita con alguno de nuestros especialistas',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              color: Color(0xFF9CA3AF)),
+                        ),
+                        const SizedBox(height: 24),
+                        GradientButton(
+                          text: 'Buscar Doctor',
+                          onPressed: () => setState(() => _selectedIndex = 0),
+                          icon: Icons.search,
+                        ),
+                      ],
+                    ),
                   ),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 70,
-                        height: 70,
-                        decoration: BoxDecoration(
-                          color: AppColors.medicalLightBlue,
-                          shape: BoxShape.circle,
+                ],
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.all(16),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, i) {
+                  final r = _reservas[i];
+                  final estado = r['estado'] ?? 'pendiente';
+                  final Color estadoColor = estado == 'confirmada'
+                      ? const Color(0xFF16A34A)
+                      : estado == 'cancelada'
+                          ? const Color(0xFFEF4444)
+                          : estado == 'completada'
+                              ? AppColors.medicalBlue
+                              : const Color(0xFFD97706);
+                  final Color estadoBg = estado == 'confirmada'
+                      ? const Color(0xFFDCFCE7)
+                      : estado == 'cancelada'
+                          ? const Color(0xFFFEE2E2)
+                          : estado == 'completada'
+                              ? AppColors.medicalLightBlue
+                              : const Color(0xFFFEF3C7);
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                            color: Colors.black.withOpacity(0.05),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2))
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(colors: [
+                                  AppColors.medicalBlue,
+                                  AppColors.medicalTeal
+                                ]),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.person_outline,
+                                  color: Colors.white, size: 22),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(r['doctor_nombre'] ?? 'Doctor',
+                                      style: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.medicalDark)),
+                                  Text(r['especialidad'] ?? '',
+                                      style: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 12,
+                                          color: AppColors.medicalTeal)),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: estadoBg,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                r['estado_display'] ?? estado,
+                                style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: estadoColor),
+                              ),
+                            ),
+                          ],
                         ),
-                        child: const Icon(Icons.calendar_today_outlined,
-                            size: 32, color: AppColors.medicalBlue),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Sin citas agendadas',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.medicalDark,
+                        const SizedBox(height: 12),
+                        const Divider(height: 1, color: Color(0xFFF3F4F6)),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            const Icon(Icons.calendar_today_outlined,
+                                size: 14, color: Color(0xFF9CA3AF)),
+                            const SizedBox(width: 6),
+                            Text(r['fecha_hora'] ?? '',
+                                style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 12,
+                                    color: Color(0xFF6B7280))),
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Reserva una cita con alguno de nuestros especialistas',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          color: Color(0xFF9CA3AF),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      GradientButton(
-                        text: 'Buscar Doctor',
-                        onPressed: () => setState(() => _selectedIndex = 0),
-                        icon: Icons.search,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                        if ((r['razon_consulta'] ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              const Icon(Icons.notes_outlined,
+                                  size: 14, color: Color(0xFF9CA3AF)),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(r['razon_consulta'],
+                                    style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 12,
+                                        color: Color(0xFF6B7280)),
+                                    overflow: TextOverflow.ellipsis),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                },
+                childCount: _reservas.length,
+              ),
             ),
           ),
-        ),
       ],
     );
   }
